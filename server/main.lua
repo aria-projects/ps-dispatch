@@ -75,6 +75,47 @@ local function publicCall(call)
     return copy
 end
 
+-- ── External backend ─────────────────────────────────────────────────────────
+-- When `ps_dispatch:backend` names a resource, that resource owns the calls:
+-- who receives them, who is attached and what is listed. This resource keeps
+-- the input checks, the blip offsets and the screens. The player is always
+-- identified by `source`; nothing the client says about itself is passed on.
+local BACKEND = GetConvar('ps_dispatch:backend', '')
+local hasBackend = BACKEND ~= ''
+
+--- Calls an export of the backend. Never falls back to broadcasting here.
+local function backend(name, ...)
+    if GetResourceState(BACKEND) ~= 'started' then
+        print(('[ps-dispatch] backend %s is not started; dropped %s'):format(BACKEND, name))
+        return nil
+    end
+    return exports[BACKEND][name](exports[BACKEND], ...)
+end
+
+---@param call table|nil A call as the backend holds it
+---@return table|nil # The client-facing view, with the blip offset applied
+local function present(call)
+    if type(call) ~= 'table' then return call end
+    if type(call.coords) ~= 'nil' then resolveBlipMeta(call) end
+    return publicCall(call)
+end
+
+-- Events the backend may push to clients
+local DELIVERABLE = {
+    notify = true, unitCount = true, detachedFrom = true, callCleared = true,
+    monitor = true, full = true, attached = true,
+}
+
+exports('Deliver', function(targets, event, payload)
+    if not hasBackend or GetInvokingResource() ~= BACKEND then return end
+    if not DELIVERABLE[event] or type(targets) ~= 'table' then return end
+    if event == 'notify' then payload = present(payload) end
+    if event == 'callCleared' then callOffsets[payload] = nil end
+    for i = 1, #targets do
+        TriggerClientEvent('ps-dispatch:client:' .. event, targets[i], payload)
+    end
+end)
+
 -- Fields a merged report may overwrite on the existing call. Deliberately a
 -- whitelist: id, units, count and the escalation/hotspot bookkeeping have to
 -- survive a merge untouched.
@@ -259,6 +300,7 @@ local stats = {
 }
 
 lib.callback.register('ps-dispatch:callback:getStats', function()
+    if hasBackend then return nil end
     local topCode, topCount = nil, 0
     for code, n in pairs(stats.byCode) do
         if n > topCount then topCode, topCount = code, n end
@@ -295,6 +337,11 @@ RegisterServerEvent('ps-dispatch:server:notify', function(data)
     -- via CustomAlert, so the code name is the only handle we have on them.
     if data.codeName and criticalCodes[data.codeName] then
         data.priority = 0
+    end
+
+    if hasBackend then
+        backend('psNotify', src, data)
+        return
     end
 
     -- Spam collapse: identical nearby alert within the merge window bumps the
@@ -337,6 +384,10 @@ end)
 
 RegisterServerEvent('ps-dispatch:server:attach', function(id, player)
     local src = source
+    if hasBackend then
+        backend('psSetAttached', src, id, true)
+        return
+    end
     if type(player) == 'table' and player.citizenid then
         attachedBy[src] = player.citizenid
         -- One call per unit: attaching somewhere implicitly detaches
@@ -380,6 +431,11 @@ RegisterServerEvent('ps-dispatch:server:attach', function(id, player)
 end)
 
 RegisterServerEvent('ps-dispatch:server:detach', function(id, player)
+    local src = source
+    if hasBackend then
+        backend('psSetAttached', src, id, false)
+        return
+    end
     for i = #calls, 1, -1 do
         if calls[i]['id'] == id then
             if calls[i]['units'] and (#calls[i]['units'] or 0) > 0 then
@@ -397,26 +453,31 @@ end)
 
 -- Callbacks
 lib.callback.register('ps-dispatch:callback:getLatestDispatch', function(source)
+    if hasBackend then return present(backend('psLatest', source)) end
     return calls[#calls]
 end)
 
 --- The whole call list, sanitised. Same reasoning as broadcastCall: the menu
 --- and the map read from here too.
-local function publicCalls()
+local function publicCalls(src)
     local out = {}
+    if hasBackend then
+        for i, call in ipairs(backend('psList', src) or {}) do out[i] = present(call) end
+        return out
+    end
     for i = 1, #calls do out[i] = publicCall(calls[i]) end
     return out
 end
 
 lib.callback.register('ps-dispatch:callback:getCalls', function(source)
-    return publicCalls()
+    return publicCalls(source)
 end)
 
 -- Commands
 lib.addCommand('dispatch', {
     help = locale('open_dispatch')
 }, function(source, raw)
-    TriggerClientEvent("ps-dispatch:client:openMenu", source, publicCalls())
+    TriggerClientEvent("ps-dispatch:client:openMenu", source, publicCalls(source))
 end)
 
 lib.addCommand('911', {
@@ -510,6 +571,12 @@ local function sendTargetedAlert(targets, data)
 
     callCount = callCount + 1
     data.id = callCount
+    if hasBackend then
+        -- The backend numbers the calls on the board; a direct message must
+        -- not collide with one, and there is no local board to add it to.
+        data.id = -callCount
+        data.addToList = nil
+    end
     data.time = os.time() * 1000
     data.units = data.units or {}
     data.responses = {}
@@ -595,6 +662,10 @@ end
 -- board filled up with work that was long finished.
 RegisterServerEvent('ps-dispatch:server:clearCall', function(id)
     local src = source
+    if hasBackend then
+        backend('psComplete', src, id)
+        return
+    end
     local call, index = findCall(id)
     if not call or not index then return end
     if not mayModifyCall(src, call) then return end
@@ -627,6 +698,7 @@ end)
 -- it — "suspect fled north on foot", "use the rear entrance".
 RegisterServerEvent('ps-dispatch:server:setCallNote', function(id, note)
     local src = source
+    if hasBackend then return end
     local call = findCall(id)
     if not call then return end
     if not mayModifyCall(src, call) then return end

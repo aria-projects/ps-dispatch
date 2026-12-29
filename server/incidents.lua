@@ -42,6 +42,8 @@ end
 ---@param src number
 ---@return boolean
 function MayDeclareIncident(src)
+    -- With an external backend the calls live elsewhere; incidents are off
+    if GetConvar('ps_dispatch:backend', '') ~= '' then return false end
     if cfg().Enabled == false then return false end
     if not QBCore then return false end
 
