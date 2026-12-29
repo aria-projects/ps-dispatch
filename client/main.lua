@@ -25,6 +25,11 @@ local prefBlips = true
 local prefPriorityOnly = false
 local prefMutedCodes = {}
 
+-- With an external backend (replicated convar) the server decides who attaches.
+-- `monitoring` is a view-only mode the backend switches on for supervisors.
+local hasBackend = GetConvar('ps_dispatch:backend', '') ~= ''
+local monitoring = false
+
 --- Usable map position for an alert, or nil when it has none.
 -- Targeted alerts are allowed to carry no coords at all (a plate check or a
 -- record lookup answers a question, it does not point at a place), so every
@@ -148,6 +153,8 @@ local function setupDispatch()
             locales = locales,
             player = PlayerData,
             keybind = Config.RespondKeybind,
+            backend = hasBackend,
+            monitor = monitoring,
             maxCallList = Config.MaxCallList,
             maxVisibleAlerts = Config.MaxVisibleAlerts or 4,
             alertPosition = Config.AlertPosition or 'top-right',
@@ -215,7 +222,7 @@ local function currentAlertCallId()
 end
 
 local function openMenu()
-    if not isJobValid(PlayerData.job.type) then return end
+    if not monitoring and not isJobValid(PlayerData.job.type) then return end
 
     local calls = lib.callback.await('ps-dispatch:callback:getCalls', false)
     -- The menu now holds the plate log too, so "no calls" is no longer the same
@@ -247,6 +254,7 @@ local function openMenu()
 end
 
 local function setWaypoint()
+    if monitoring then return end
     if not isJobValid(PlayerData.job.type) then return end
     if not IsOnDuty() then return end
 
@@ -273,10 +281,13 @@ local function setWaypoint()
         -- Local bridge event so companion resources (e.g. ps-mdt's automatic
         -- officer status) can react to a self-attach made through dispatch
         -- itself. No-op if nothing listens.
-        TriggerEvent('ps-dispatch:client:selfAttach', data.id)
-        -- Flip the popup's respond button into its "Responding" state.
-        SendNUIMessage({ action = 'callResponded', data = data.id })
-        lib.notify({ description = locale('waypoint_set'), position = 'top', type = 'success' })
+        -- With a backend the answer arrives as `attached` or `full`
+        if not hasBackend then
+            TriggerEvent('ps-dispatch:client:selfAttach', data.id)
+            -- Flip the popup's respond button into its "Responding" state.
+            SendNUIMessage({ action = 'callResponded', data = data.id })
+            lib.notify({ description = locale('waypoint_set'), position = 'top', type = 'success' })
+        end
         waypointCooldown = true
         SetTimeout(timer, function()
             waypointCooldown = false
@@ -501,8 +512,10 @@ RegisterNetEvent('ps-dispatch:client:notify', function(data)
     local timer = data.alertTime * 1000
 
     if alertsDisabled then return end
-    if not isJobValid(data.jobs) then return end
-    if not IsOnDuty() then return end
+    if not monitoring then
+        if not isJobValid(data.jobs) then return end
+        if not IsOnDuty() then return end
+    end
 
     -- Log plate checks before the popup filters below. Muting the 'platecheck'
     -- type is about screen noise, not about forgetting what you looked up —
@@ -555,7 +568,7 @@ RegisterNetEvent('ps-dispatch:client:notify', function(data)
     -- a separate bind (Config.OpenDispatchMenu), so disabling it here just
     -- swallowed presses during the very seconds an officer is most likely to
     -- want the menu.
-    RespondToDispatch:disable(false)
+    RespondToDispatch:disable(monitoring)
 
     -- Only calls that are actually on the board can be focused in the menu.
     -- A targeted alert — a plate check, say — is never in the list, so
@@ -576,9 +589,31 @@ RegisterNetEvent('ps-dispatch:client:notify', function(data)
     end)
 end)
 
+-- Backend answers to this player's attach requests
+RegisterNetEvent('ps-dispatch:client:attached', function(payload)
+    TriggerEvent('ps-dispatch:client:selfAttach', payload.id)
+    SendNUIMessage({ action = 'callResponded', data = payload.id })
+    lib.notify({ description = locale('waypoint_set'), position = 'top', type = 'success' })
+end)
+
+RegisterNetEvent('ps-dispatch:client:full', function(id)
+    DeleteWaypoint()
+    SendNUIMessage({ action = 'callFull', data = id })
+    lib.notify({ description = locale('call_full'), position = 'top', type = 'error' })
+end)
+
+RegisterNetEvent('ps-dispatch:client:monitor', function(on)
+    monitoring = on == true
+    if monitoring then RespondToDispatch:disable(true) end
+    SendNUIMessage({ action = 'setMode', data = { backend = hasBackend, monitor = monitoring } })
+    lib.notify({ description = locale(monitoring and 'monitor_on' or 'monitor_off'), position = 'top', type = 'inform' })
+end)
+
 RegisterNetEvent('ps-dispatch:client:openMenu', function(data)
-    if not isJobValid(PlayerData.job.type) then return end
-    if not IsOnDuty() then return end
+    if not monitoring then
+        if not isJobValid(PlayerData.job.type) then return end
+        if not IsOnDuty() then return end
+    end
 
     -- The menu now holds the plate log as well, so "no calls" is no longer the
     -- same as "nothing to show" — an officer with scanner hits and a quiet
@@ -637,8 +672,10 @@ RegisterNUICallback("attachUnit", function(data, cb)
     TriggerServerEvent('ps-dispatch:server:attach', data.id, PlayerData)
     local at = alertPosition(data)
     if at then SetNewWaypoint(at.x, at.y) end
-    TriggerEvent('ps-dispatch:client:selfAttach', data.id)
-    SendNUIMessage({ action = 'callResponded', data = data.id })
+    if not hasBackend then
+        TriggerEvent('ps-dispatch:client:selfAttach', data.id)
+        SendNUIMessage({ action = 'callResponded', data = data.id })
+    end
     cb("ok")
 end)
 
