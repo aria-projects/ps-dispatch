@@ -609,6 +609,15 @@ RegisterNetEvent('ps-dispatch:client:monitor', function(on)
     lib.notify({ description = locale(monitoring and 'monitor_on' or 'monitor_off'), position = 'top', type = 'inform' })
 end)
 
+-- The backend restarted: its calls are gone and their ids will be reused
+RegisterNetEvent('ps-dispatch:client:reset', function()
+    for _, v in pairs(blips) do RemoveBlip(v) end
+    for _, v in pairs(radius2) do RemoveBlip(v) end
+    blips, radius2 = {}, {}
+    monitoring = false
+    SendNUIMessage({ action = 'setMode', data = { backend = hasBackend, monitor = false } })
+end)
+
 RegisterNetEvent('ps-dispatch:client:openMenu', function(data)
     if not monitoring then
         if not isJobValid(PlayerData.job.type) then return end

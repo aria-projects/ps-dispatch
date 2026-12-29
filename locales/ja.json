@@ -119,7 +119,7 @@
   "ui_escalated": "重大化",
   "ui_reports": "通報×%s",
   "ui_on_this_street": "この通りで×%s",
-  "ui_doors": "%sドア",
+  "ui_doors": "%s",
   "ui_more_alerts": "他に%s件の通知",
   "ui_weapon_pistol": "拳銃",
   "ui_weapon_smg": "短機関銃",

@@ -83,8 +83,26 @@ end
 local BACKEND = GetConvar('ps_dispatch:backend', '')
 local hasBackend = BACKEND ~= ''
 
+-- Each of these costs the backend work, so one client cannot hammer them
+local RATE_WINDOW_MS, RATE_MAX = 10000, 20
+local LIMITED = { psSetAttached = true, psComplete = true, psList = true, psLatest = true }
+local requests = {}
+
+local function allowed(src, name)
+    local now = GetGameTimer()
+    local key = src .. name
+    local bucket = requests[key]
+    if not bucket or now - bucket.since >= RATE_WINDOW_MS then
+        bucket = { since = now, count = 0 }
+        requests[key] = bucket
+    end
+    bucket.count = bucket.count + 1
+    return bucket.count <= RATE_MAX
+end
+
 --- Calls an export of the backend. Never falls back to broadcasting here.
 local function backend(name, ...)
+    if LIMITED[name] and not allowed((...), name) then return nil end
     if GetResourceState(BACKEND) ~= 'started' then
         print(('[ps-dispatch] backend %s is not started; dropped %s'):format(BACKEND, name))
         return nil
@@ -103,7 +121,7 @@ end
 -- Events the backend may push to clients
 local DELIVERABLE = {
     notify = true, unitCount = true, detachedFrom = true, callCleared = true,
-    monitor = true, full = true, attached = true,
+    monitor = true, full = true, attached = true, reset = true,
 }
 
 exports('Deliver', function(targets, event, payload)
@@ -111,6 +129,8 @@ exports('Deliver', function(targets, event, payload)
     if not DELIVERABLE[event] or type(targets) ~= 'table' then return end
     if event == 'notify' then payload = present(payload) end
     if event == 'callCleared' then callOffsets[payload] = nil end
+    -- The backend restarted and its ids start over
+    if event == 'reset' then callOffsets = {} end
     for i = 1, #targets do
         TriggerClientEvent('ps-dispatch:client:' .. event, targets[i], payload)
     end

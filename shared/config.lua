@@ -1,6 +1,6 @@
 Config = Config or {}
 
-Config.Debug = true -- Enables debug and send alerts when leo break the law.
+Config.Debug = false -- Enables debug and send alerts when leo break the law.
 
 Config.RespondKeybind = 'Q'
 Config.OpenDispatchMenu = 'O'
@@ -118,7 +118,7 @@ Config.AlertPosition = 'top-right'
 -- Demo command that fires a varied sequence of test alerts 10 seconds apart
 -- (vehicle strip, weapon banner, priority, merge ×N, note, ...) so styling
 -- changes can be reviewed without staging crimes. Set false in production.
-Config.TestCommand = 'dispatchtest'
+Config.TestCommand = false -- a name here lets every player send test alerts
 
 -- Calls older than this many minutes are swept from the call list (the menu
 -- otherwise shows session-old calls forever). 0 disables the sweep.

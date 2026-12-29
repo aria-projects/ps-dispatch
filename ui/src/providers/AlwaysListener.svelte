@@ -79,6 +79,8 @@
 			if (!list) return list;
 			const d = list.find(x => x.id === payload.id);
 			if (d) d.unitsLive = payload.count;
+			// With roles, so a promoted responder gets the complete button
+			if (d && payload.units) d.units = payload.units;
 			return [...list];
 		});
 	});

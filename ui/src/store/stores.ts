@@ -114,8 +114,8 @@ export const t = derived(Locale, ($locale: any) =>
 );
 
 export const processedDispatchMenu = derived(
-  [DISPATCH_MENU, MAX_CALL_LIST, PLAYER, PINNED_CODES],
-  ([$DISPATCH_MENU, $MAX_CALL_LIST, $PLAYER, $PINNED_CODES]) => {
+  [DISPATCH_MENU, MAX_CALL_LIST, PLAYER, PINNED_CODES, BACKEND],
+  ([$DISPATCH_MENU, $MAX_CALL_LIST, $PLAYER, $PINNED_CODES, $BACKEND]) => {
     if (!$DISPATCH_MENU || $MAX_CALL_LIST === null || !$PLAYER) {
       // Handling null or undefined values
       return [];
@@ -124,7 +124,9 @@ export const processedDispatchMenu = derived(
     const list = $DISPATCH_MENU
       .slice(-$MAX_CALL_LIST)
       .filter(dispatch =>
-        dispatch.message && dispatch.jobs.includes($PLAYER.job.type)
+        // A backend already sends each player only what they may see, which
+        // for a monitoring admin is every job
+        dispatch.message && ($BACKEND || dispatch.jobs.includes($PLAYER.job.type))
       )
       .reverse();
 

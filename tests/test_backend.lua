@@ -46,6 +46,7 @@ local function load(options)
     table = { contains = function() return false end },
   }
   locale = function(k) return k end
+  GetGameTimer = function() return 0 end
   dofile("server/main.lua")
   w.fire = function(name, src, ...)
     source = src
@@ -156,6 +157,35 @@ test("notes, stats and incident handlers are off with a backend", function()
   Config.MajorIncident = { Grades = { police = 1 } }
   dofile("server/incidents.lua")
   eq(w.callbacks["ps-dispatch:callback:mayDeclareIncident"](7), false)
+end)
+
+test("the backend can reset clients", function()
+  local w = load({ backend = "core" })
+  w.invoker = "core"
+  w.exported.Deliver({ -1 }, "reset", true)
+  eq(w.sent[1].event, "ps-dispatch:client:reset")
+  eq(w.sent[1].target, -1)
+end)
+
+test("client requests to the backend are rate limited", function()
+  local w = load({ backend = "core" })
+  local lists = 0
+  for _ = 1, 100 do
+    w.fire("ps-dispatch:server:attach", 7, 3)
+    if #w.callbacks["ps-dispatch:callback:getCalls"](7) > 0 then lists = lists + 1 end
+  end
+  eq(#w.backend, 20)
+  eq(lists, 20)
+  w.fire("ps-dispatch:server:attach", 8, 3)
+  eq(#w.backend, 21, "another player is not affected")
+end)
+
+test("test helpers ship switched off", function()
+  local file = assert(io.open("shared/config.lua", "r"))
+  local text = file:read("a")
+  file:close()
+  assert(text:find("\nConfig.Debug = false"), "Config.Debug")
+  assert(text:find("\nConfig.TestCommand = false"), "Config.TestCommand")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
