@@ -211,7 +211,7 @@
       {#if $MAP_IMAGE && $THUMBS_ENABLED && !dispatch.footer}
         <!-- Click opens the enlarged, zoomable map (handled by the parent so
              there is only ever one overlay). -->
-        <div class="pd-thumb-click" title="Enlarge map" on:click={() => emit('expandMap')}>
+        <div class="pd-thumb-click" title={$t('ui_enlarge_map')} on:click={() => emit('expandMap')}>
           <MapThumb coords={dispatch.displayCoords || dispatch.coords} radius={dispatch.mapRadius || 0} priority={dispatch.priority} src={$MAP_IMAGE} height={92} />
           <span class="pd-thumb-zoom"><i class="fas fa-magnifying-glass-plus"></i></span>
         </div>

@@ -424,14 +424,14 @@ end
 -- Keybind
 local RespondToDispatch = lib.addKeybind({
     name = 'RespondToDispatch',
-    description = 'Set waypoint to last call location',
+    description = locale('keybind_respond'),
     defaultKey = Config.RespondKeybind,
     onPressed = setWaypoint,
 })
 
 local OpenDispatchMenu = lib.addKeybind({
     name = 'OpenDispatchMenu',
-    description = 'Open Dispatch Menu',
+    description = locale('keybind_menu'),
     defaultKey = Config.OpenDispatchMenu,
     onPressed = openMenu,
 })
@@ -454,7 +454,7 @@ end)
 RegisterCommand('dispatchreset', function()
     DeleteResourceKvp(KVP_KEY)
     SendNUIMessage({ action = 'resetSettings' })
-    lib.notify({ description = 'Dispatch settings reset — rejoin or restart the resource', type = 'success' })
+    lib.notify({ description = locale('settings_reset'), type = 'success' })
 end, false)
 
 RegisterNUICallback('saveDispatchSettings', function(data, cb)
@@ -645,6 +645,14 @@ end)
 -- EventHandlers
 RegisterNetEvent("QBCore:Client:OnJobUpdate", setupDispatch)
 
+-- The screens get their text once, at setup. A later language switch (ox_lib has
+-- reloaded the dictionary by the next tick) has to send it again.
+AddEventHandler('ox_lib:setLocale', function()
+    SetTimeout(0, function()
+        if PlayerData and PlayerData.citizenid then setupDispatch() end
+    end)
+end)
+
 AddEventHandler('QBCore:Client:OnPlayerLoaded', function()
     setupDispatch()
     createZones()
@@ -761,7 +769,7 @@ if Config.TestCommand then
     --                                          without editing the config.
     RegisterCommand('dispatchsound', function(_, args)
         if alertsMuted then
-            lib.notify({ description = 'Alerts are muted (settings > Alert Sounds)', type = 'error' })
+            lib.notify({ description = locale('alerts_muted'), type = 'error' })
             return
         end
 

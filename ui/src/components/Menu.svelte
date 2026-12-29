@@ -348,7 +348,7 @@
           </div>
           <span class="pd-modal-title">{mapCall.message}</span>
           {#if mapCall.street}<span class="pd-badge">{mapCall.street}</span>{/if}
-          <button class="pd-ctl" title="Close" on:click={() => mapCall = null}>
+          <button class="pd-ctl" title={$t('ui_close')} on:click={() => mapCall = null}>
             <i class="fas fa-xmark"></i>
           </button>
         </div>
@@ -362,10 +362,10 @@
             height={520}
           />
           <div class="pd-map-controls">
-            <button class="pd-ctl" title="Zoom in" on:click={() => zoomMap(1.35)}><i class="fas fa-plus"></i></button>
-            <button class="pd-ctl" title="Zoom out" on:click={() => zoomMap(1 / 1.35)}><i class="fas fa-minus"></i></button>
+            <button class="pd-ctl" title={$t('ui_zoom_in')} on:click={() => zoomMap(1.35)}><i class="fas fa-plus"></i></button>
+            <button class="pd-ctl" title={$t('ui_zoom_out')} on:click={() => zoomMap(1 / 1.35)}><i class="fas fa-minus"></i></button>
           </div>
-          <span class="pd-map-hint">Scroll to zoom</span>
+          <span class="pd-map-hint">{$t('ui_zoom_hint')}</span>
         </div>
       </div>
     </div>
@@ -427,8 +427,8 @@
           {#if $MAP_IMAGE}
             <div class="pd-toggle-row">
               <div class="pd-form-group">
-                <span class="pd-form-label">Map Thumbnails</span>
-                <span class="pd-form-hint">Scene preview on alerts and expanded calls</span>
+                <span class="pd-form-label">{$t('ui_map_thumbnails')}</span>
+                <span class="pd-form-hint">{$t('ui_map_thumbnails_hint')}</span>
               </div>
               <div class="pd-toggle" class:pd-toggle--on={$THUMBS_ENABLED} on:click={() => { THUMBS_ENABLED.update(v => !v); saveSettings(); }}></div>
             </div>

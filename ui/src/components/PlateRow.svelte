@@ -2,6 +2,7 @@
   import { SendNUI } from '@utils/SendNUI'
   import Plate from './Plate.svelte'
   import { timeAgo } from '@utils/timeAgo'
+  import { t } from '@store/stores'
   import { slide } from 'svelte/transition'
   import { DUR, EASE_OUT } from '@utils/motion'
 
@@ -42,7 +43,7 @@
     confirmBackup = false;
     const res = await SendNUI('plateBackup', { id: hit.id });
     if (res && res.ok === false) {
-      backupError = res.message || 'Could not request backup';
+      backupError = res.message || $t('ui_backup_failed');
       setTimeout(() => backupError = '', 2600);
     } else {
       backupSent = true;
@@ -67,7 +68,7 @@
           class:pd-copy--done={copied}
           role="button"
           tabindex="-1"
-          title={copied ? 'Copied' : 'Copy plate'}
+          title={copied ? $t('ui_copied') : $t('ui_copy_plate')}
           on:click|stopPropagation={copyPlate}
           on:keydown|stopPropagation
         >
@@ -85,7 +86,7 @@
         {#if hit.vehicle}
           <span class="text-[10px] opacity-50 truncate">{hit.vehicle}</span>
         {/if}
-        <span class="pd-time">{timeAgo(hit.stamp)}</span>
+        <span class="pd-time">{timeAgo(hit.stamp, $t)}</span>
       </div>
     </div>
 
@@ -107,7 +108,7 @@
         <div class="pd-strip">
           <div class="pd-strip-row">
             <i class="fas fa-car text-[10px] opacity-50"></i>
-            <span class="pd-strip-title">{hit.vehicle || 'Unknown vehicle'}</span>
+            <span class="pd-strip-title">{hit.vehicle || $t('ui_unknown_vehicle')}</span>
           </div>
           {#if hit.owner}
             <div class="pd-strip-badges">
@@ -132,15 +133,15 @@
           on:click|stopPropagation={requestBackup}
         >
           {#if backupSent}
-            <i class="fas fa-circle-check"></i> Backup requested
+            <i class="fas fa-circle-check"></i> {$t('ui_backup_sent')}
           {:else if confirmBackup}
-            <i class="fas fa-triangle-exclamation"></i> Confirm — alert all units
+            <i class="fas fa-triangle-exclamation"></i> {$t('ui_backup_confirm')}
           {:else}
-            <i class="fas fa-users-line"></i> Request backup
+            <i class="fas fa-users-line"></i> {$t('ui_backup_request')}
           {/if}
         </button>
         <button class="pd-btn" on:click|stopPropagation={() => SendNUI('clearPlateHits', { id: hit.id })}>
-          <i class="fas fa-xmark"></i> Dismiss
+          <i class="fas fa-xmark"></i> {$t('ui_dismiss')}
         </button>
       </div>
     </div>
