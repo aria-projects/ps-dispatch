@@ -68,16 +68,18 @@
     return m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
   }
 
+  // The person line only shows what the caller actually revealed.
   // Same tables as the menu row: a shape reads faster than a word.
   const WEAPON_ICON = {
     pistol: 'fa-gun', smg: 'fa-gun', rifle: 'fa-crosshairs',
     shotgun: 'fa-gun', sniper: 'fa-crosshairs', heavy: 'fa-burst',
     taser: 'fa-bolt',
   };
-
-  // The person line only shows what the caller actually revealed.
   function personLine(d) {
-    return [d.name, d.number].filter(Boolean);
+    // Callsign is deliberately absent here: it renders as a badge pinned to
+    // the name rather than as another dot-separated fact, because it belongs
+    // to the officer beside it, not to the list.
+    return [d.name, d.gender, d.number].filter(Boolean);
   }
 
   function vehicleBadges(d, translate) {
@@ -92,7 +94,7 @@
 <div class="w-screen h-screen flex {wrapClasses} pointer-events-none p-[16px]" style="transform:scale({$UI_SCALE});transform-origin:{$ALERT_POSITION.includes('left') ? 'left' : 'right'} top;">
   <div class="flex flex-col gap-[7px] {hPos === 'right' ? 'items-end' : hPos === 'left' ? 'items-start' : 'items-center'}">
     {#if $MONITORING}
-      <p class="pd-monitor"><i class="fas fa-eye"></i>{$t('ui_monitoring')}</p>
+      <span class="pd-badge pd-badge--amber"><i class="fas fa-eye mr-[3px]"></i>{$t('ui_monitoring')}</span>
     {/if}
     {#if hiddenCount > 0 && vPos === 'top'}
       <p class="pd-more" transition:fly={{ y: -6, duration: DUR.fast, easing: EASE_OUT }}>{$t('ui_more_alerts', hiddenCount)}</p>
@@ -100,120 +102,160 @@
 
     {#each visible as dispatch (dispatch.data.id)}
       <div
-        class="pd-panel pd-alert pd-card w-[340px] {(dispatch.data.priority ?? 3) <= 1 ? 'pd-card--urgent pd-alert--urgent' : ''} {(dispatch.data.priority ?? 3) <= 0 ? ($REDUCED_MOTION ? 'pd-panel--critical pd-no-pulse' : 'pd-panel--critical') : ''} {dispatch.data.responded ? ' pd-panel--responded' : ''} relative"
+        class="pd-panel pd-alert w-[340px] {(dispatch.data.priority ?? 3) <= 1 ? 'pd-panel--priority pd-alert--urgent' : ''} {(dispatch.data.priority ?? 3) <= 0 ? ($REDUCED_MOTION ? 'pd-panel--critical pd-no-pulse' : 'pd-panel--critical') : ''} {dispatch.data.responded ? ' pd-panel--responded' : ''} relative"
         in:signalIn={{ edge: alertEdge, priority: (dispatch.data.priority ?? 3) <= 1, duration: $REDUCED_MOTION ? 0 : DUR.alertIn }}
         out:signalOut={{ edge: alertEdge, duration: $REDUCED_MOTION ? 0 : DUR.alertOut }}
         animate:flip={{ duration: $REDUCED_MOTION ? 0 : DUR.base, easing: EASE_OUT }}
       >
-        <!-- Header: number, code, what happened. Colours carry meaning and are fixed. -->
-        <div class="pd-card-head">
-          <!-- Targeted answers have negative ids: there is no ticket to number. -->
-          {#if dispatch.data.id > 0}<span class="pd-pill pd-pill--number">#{dispatch.data.id}</span>{/if}
-          <span class="pd-pill {(dispatch.data.priority ?? 3) <= 1 ? 'pd-pill--urgent' : 'pd-pill--normal'}">{dispatch.data.code}</span>
-          <span class="pd-card-title">{dispatch.data.message}</span>
-          <i class="{dispatch.data.icon} pd-card-icon"></i>
+
+        <!-- Header: what + when -->
+        <div class="pd-head">
+          <div class="pd-icon {(dispatch.data.priority ?? 3) <= 1 ? 'pd-icon--priority' : ''} {(dispatch.data.priority ?? 3) <= 0 ? 'pd-icon--critical' : ''}">
+            <i class={dispatch.data.icon}></i>
+          </div>
+          <!-- Headline carries only the two fixed-width badges. The stacking
+               ones (repeat count, escalation, hotspot) move to the badge row
+               below, so what happened is never the part that gets cut. -->
+          <span class="pd-badge {(dispatch.data.priority ?? 3) <= 1 ? 'pd-badge--red' : 'pd-badge--cyan'} flex-shrink-0">{dispatch.data.code}</span>
+          {#if (dispatch.data.priority ?? 3) <= 0}<span class="pd-badge pd-badge--critical flex-shrink-0">{$t('ui_critical')}</span>{/if}
+          <span class="pd-title truncate flex-1 min-w-0">{dispatch.data.message}</span>
+          <span class="pd-time flex-shrink-0">{timeAgo(dispatch.data.time, $t)}</span>
         </div>
 
-        {#if (dispatch.data.priority ?? 3) <= 0 || (dispatch.data.count || 1) > 1 || dispatch.data.escalated || dispatch.data.hotspot}
+        {#if (dispatch.data.count || 1) > 1 || dispatch.data.escalated || dispatch.data.hotspot}
           <div class="pd-tagrow">
-            {#if (dispatch.data.priority ?? 3) <= 0}
-              <span class="pd-badge pd-badge--critical">{$t('ui_critical')}</span>
-            {/if}
             {#if (dispatch.data.count || 1) > 1}
               <span class="pd-badge pd-badge--red">{$t('ui_reports', dispatch.data.count)}</span>
             {/if}
             {#if dispatch.data.escalated}
-              <span class="pd-badge pd-badge--red"><i class="fas fa-arrow-up mr-[3px]"></i>{$t('ui_escalated')}</span>
+              <span class="pd-badge pd-badge--red" title="Auto-escalated after repeated reports"><i class="fas fa-arrow-up mr-[3px]"></i>{$t('ui_escalated')}</span>
             {/if}
             {#if dispatch.data.hotspot}
-              <span class="pd-badge pd-badge--purple"><i class="fas fa-fire mr-[3px]"></i>{$t('ui_on_this_street', dispatch.data.hotspot)}</span>
+              <span class="pd-badge pd-badge--purple" title="Repeated incidents on this street"><i class="fas fa-fire mr-[3px]"></i>{$t('ui_on_this_street', dispatch.data.hotspot)}</span>
             {/if}
           </div>
         {/if}
 
-        <div class="pd-card-body">
-          {#if $MAP_IMAGE && !$BACKEND && $THUMBS_ENABLED && !$COMPACT_ALERTS && !dispatch.data.footer}
+        <div class="px-[10px] py-[8px]">
+          <!-- Map crop of the scene, centered on the call.
+
+               Suppressed for answers. An alert carrying a footer is an ANSWER
+               (plate check, record lookup) rather than a job — the same test
+               client/plates.lua already uses — and it is targeted at the officer
+               who asked for it, who is standing at the position. -->
+          {#if $MAP_IMAGE && !$BACKEND && $THUMBS_ENABLED&& !$COMPACT_ALERTS && !dispatch.data.footer}
             <MapThumb coords={dispatch.data.displayCoords || dispatch.data.coords} radius={dispatch.data.mapRadius || 0} priority={dispatch.data.priority} src={$MAP_IMAGE} />
           {/if}
 
-          <div class="pd-line">
-            <i class="far fa-clock"></i><span>{timeAgo(dispatch.data.time, $t)}</span>
-          </div>
-
-          {#if personLine(dispatch.data).length || dispatch.data.callsign}
-            <div class="pd-line">
-              <i class="fas fa-user"></i>
-              {#if dispatch.data.callsign}<span class="pd-badge pd-mono">{dispatch.data.callsign}</span>{/if}
-              <span>{personLine(dispatch.data).join(' · ')}</span>
-            </div>
-          {/if}
-
+          <!-- Location strip: the first thing a responder needs -->
           {#if !dispatch.data.footer && (dispatch.data.street || dispatch.data.distance != null || dispatch.data.heading)}
-            <div class="pd-line">
-              <i class="fas fa-location-dot"></i>
-              <span>{dispatch.data.street || $t('ui_unknown_location')}</span>
-              {#if dispatch.data.distance != null}<span class="pd-dist">{fmtDistance(dispatch.data.distance)}</span>{/if}
-              {#if dispatch.data.heading}<span class="pd-badge pd-badge--blue">{dispatch.data.heading}</span>{/if}
+            <div class="pd-strip">
+              <div class="pd-strip-row">
+                <i class="fas fa-location-dot text-[10px] opacity-50"></i>
+                <span class="pd-strip-title">{dispatch.data.street || $t('ui_unknown_location')}</span>
+                {#if dispatch.data.distance != null}
+                  <span class="pd-dist"><i class="fas fa-route"></i>{fmtDistance(dispatch.data.distance)}</span>
+                {/if}
+                {#if dispatch.data.heading}
+                  <span class="pd-badge pd-badge--blue"><i class="fas fa-compass mr-[3px]"></i>{dispatch.data.heading}</span>
+                {/if}
+              </div>
             </div>
           {/if}
 
-          {#if dispatch.data.gender}
-            <div class="pd-line">
-              <i class="fas fa-venus-mars"></i><span>{dispatch.data.gender}</span>
+          <!-- Vehicle strip: ImpoundForm's vehicle-strip, verbatim language -->
+          {#if !$COMPACT_ALERTS && ( dispatch.data.vehicle || dispatch.data.plate)}
+            <div class="pd-strip">
+              <div class="pd-strip-row">
+                <i class="fas fa-car text-[10px] opacity-50"></i>
+                <span class="pd-strip-title pd-strip-title--tight">{dispatch.data.vehicle || $t('ui_unknown_vehicle')}</span>
+                {#if dispatch.data.plate}
+                  <Plate plate={dispatch.data.plate} index={dispatch.data.plateIndex} />
+                {/if}
+              </div>
+              {#if vehicleBadges(dispatch.data, $t).length}
+                <div class="pd-strip-badges">
+                  {#each vehicleBadges(dispatch.data, $t) as b}
+                    <span class="pd-badge">{b}</span>
+                  {/each}
+                </div>
+              {/if}
             </div>
           {/if}
 
-          {#if !$COMPACT_ALERTS && (dispatch.data.vehicle || dispatch.data.plate)}
-            <div class="pd-line">
-              <i class="fas fa-car"></i>
-              <span>{dispatch.data.vehicle || $t('ui_unknown_vehicle')}</span>
-              {#if dispatch.data.plate}<Plate plate={dispatch.data.plate} index={dispatch.data.plateIndex} />{/if}
-              {#each vehicleBadges(dispatch.data, $t) as b}<span class="pd-badge">{b}</span>{/each}
-            </div>
-          {/if}
-
+          <!-- Danger banner: weapons are a flag, not a table row -->
           {#if !$COMPACT_ALERTS && (dispatch.data.weapon || dispatch.data.automaticGunFire)}
-            <div class="pd-line">
-              <i class="fas {WEAPON_ICON[dispatch.data.weaponClass] || 'fa-gun'}"></i>
-              <span>{WEAPON_ICON[dispatch.data.weaponClass] ? $t(`ui_weapon_${dispatch.data.weaponClass}`) : dispatch.data.weapon || $t('ui_shots_fired')}</span>
-              {#if dispatch.data.weapon && WEAPON_ICON[dispatch.data.weaponClass]}<span class="pd-weap-model">{dispatch.data.weapon}</span>{/if}
-              {#if dispatch.data.automaticGunFire}<span class="pd-badge pd-badge--red">{$t('ui_automatic')}</span>{/if}
+            <!-- Same strip anatomy and threat tiers as the menu row. -->
+            <div class="pd-strip pd-weap pd-weap--t{dispatch.data.weaponTier || 1}">
+              <div class="pd-strip-row">
+                <i class="fas {WEAPON_ICON[dispatch.data.weaponClass] || 'fa-gun'} text-[10px]"></i>
+                <span class="pd-strip-title pd-strip-title--tight">
+                  {WEAPON_ICON[dispatch.data.weaponClass] ? $t(`ui_weapon_${dispatch.data.weaponClass}`) : dispatch.data.weapon || $t('ui_shots_fired')}
+                </span>
+                {#if dispatch.data.weapon && WEAPON_ICON[dispatch.data.weaponClass]}
+                  <span class="pd-weap-model">{dispatch.data.weapon}</span>
+                {/if}
+                {#if dispatch.data.automaticGunFire}
+                  <span class="pd-badge pd-badge--red">{$t('ui_automatic')}</span>
+                {/if}
+              </div>
             </div>
           {/if}
 
+          <!-- Caller / suspect facts -->
+          {#if !$COMPACT_ALERTS && (personLine(dispatch.data).length || dispatch.data.callsign)}
+            <div class="pd-person">
+              <i class="fas fa-user"></i>
+              {#if dispatch.data.callsign}
+                <span class="pd-badge pd-mono">{dispatch.data.callsign}</span>
+              {/if}
+              {#each personLine(dispatch.data) as part, i}
+                {#if i > 0}<span class="opacity-40">·</span>{/if}
+                <span>{part}</span>
+              {/each}
+            </div>
+          {/if}
+
+          <!-- Free-text information as a quoted note -->
           {#if dispatch.data.information}
             <div class="pd-note">{dispatch.data.information}</div>
           {/if}
 
           {#if dispatch.data.dispatchNote}
-            <div class="pd-note pd-note--dispatch">{dispatch.data.dispatchNote}</div>
+            <div class="pd-note pd-note--dispatch">
+              <span class="pd-note-tag">{$t('ui_title')}</span>{dispatch.data.dispatchNote}
+            </div>
           {/if}
 
           <!-- Live responder count: fed by the server's unitCount broadcasts -->
           {#if (dispatch.data.unitCount || 0) > 0}
-            <div class="pd-line pd-line--units">
-              <i class="fas fa-user-group"></i><span>{$t('ui_responding_count', dispatch.data.unitCount)}</span>
-            </div>
+            <div class="pd-person"><i class="fas fa-user-group"></i><span class="text-[#4ade80]">{$t('ui_responding_count', dispatch.data.unitCount)}</span></div>
           {/if}
 
           {#if dispatch.data.footer}
             <!-- Alerts that are an ANSWER rather than a job (plate checks,
-                 record lookups) supply their own footer. -->
+                 record lookups) supply their own footer: no respond prompt,
+                 because there is nothing to respond to. -->
             <div class="pd-assigned {dispatch.data.footer.tone === 'alert' ? 'pd-assigned--alert' : ''}">
               <i class={dispatch.data.footer.icon || 'fas fa-database'}></i>
               <span>{dispatch.data.footer.text}</span>
-              {#if dispatch.data.footer.sub}<span class="pd-assigned-sub">{dispatch.data.footer.sub}</span>{/if}
+              {#if dispatch.data.footer.sub}
+                <span class="pd-assigned-sub">{dispatch.data.footer.sub}</span>
+              {/if}
             </div>
           {:else if dispatch.data.assigned}
+            <!-- Dispatcher assignment: the waypoint is already set and the
+                 unit is already attached, so a respond prompt would be a lie.
+                 Confirmation instead. -->
             <div class="pd-assigned">
               <i class="fas fa-headset"></i>
               <span>{$t('ui_assigned')}</span>
               <span class="pd-assigned-sub"><i class="fas fa-location-arrow"></i> {$t('ui_assigned_waypoint')}</span>
             </div>
           {:else if dispatch.data.full}
-            <div class="pd-card-foot"><span class="pd-pill pd-pill--full">{$t('ui_full')}</span></div>
+            <div class="pd-assigned pd-assigned--alert"><i class="fas fa-user-slash"></i><span>{$t('ui_full')}</span></div>
           {:else if dispatch.data.id === newestId && !dispatch.data.responded && !$MONITORING}
-            <div class="pd-card-foot"><span class="pd-kbd">{$RESPOND_KEYBIND}</span><span>{$t('ui_respond')}</span></div>
+            <div class="pd-respond"><span class="pd-kbd">{$RESPOND_KEYBIND}</span> {$t('ui_respond')}</div>
           {/if}
         </div>
 

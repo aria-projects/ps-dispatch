@@ -6,7 +6,7 @@ Dispatch and alert system for FiveM. Built with Svelte and Lua. Works on QBCore 
 
 Based on upstream 3.0.0, GPL-3.0 as upstream. Changed from 2026-12-29 on the `aria/dispatch` branch:
 
-- **Screens.** Alert cards use the classic 2.x layout with fixed colours, menu and settings text comes from `locales/` (Japanese added), and the respond key defaults to `Q`.
+- **Screens.** The layout is upstream's; alert, menu and settings text comes from `locales/` (Japanese added), and the respond key defaults to `Q`.
 - **Pluggable backend.** Set `setr ps_dispatch:backend <resource>` (replicated: the client reads it too) to let another resource own the calls, the audience and the attached units. Empty (default) keeps the upstream behaviour.
   The backend provides the exports `psNotify(src, data)`, `psSetAttached(src, id, attached)`, `psComplete(src, id)`, `psList(src)` and `psLatest(src)`, and pushes to clients with `exports['ps-dispatch']:Deliver(targets, event, payload)`.
   Unit notes, session statistics and major incidents are off with a backend.
