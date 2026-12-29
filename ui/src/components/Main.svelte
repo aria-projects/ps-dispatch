@@ -1,7 +1,7 @@
 <script>
   import { afterUpdate, onDestroy } from 'svelte';
   import Plate from './Plate.svelte';
-  import { DISPATCH, removeDispatch, RESPOND_KEYBIND, MAX_VISIBLE_ALERTS, ALERT_POSITION, MAP_IMAGE, THUMBS_ENABLED, COMPACT_ALERTS, ALERT_DURATION, REDUCED_MOTION, UI_SCALE, BACKEND, MONITORING, t } from '@store/stores';
+  import { DISPATCH, removeDispatch, RESPOND_KEYBIND, MAX_VISIBLE_ALERTS, ALERT_POSITION, MAP_IMAGE, THUMBS_ENABLED, COMPACT_ALERTS, ALERT_DURATION, REDUCED_MOTION, UI_SCALE, MONITORING, t } from '@store/stores';
   import { fly } from 'svelte/transition';
   import { flip } from 'svelte/animate';
   import { DUR, EASE_OUT, edgeFor, signalIn, signalOut } from '@utils/motion';
@@ -143,7 +143,7 @@
                (plate check, record lookup) rather than a job — the same test
                client/plates.lua already uses — and it is targeted at the officer
                who asked for it, who is standing at the position. -->
-          {#if $MAP_IMAGE && !$BACKEND && $THUMBS_ENABLED&& !$COMPACT_ALERTS && !dispatch.data.footer}
+          {#if $MAP_IMAGE && $THUMBS_ENABLED && !$COMPACT_ALERTS && !dispatch.data.footer}
             <MapThumb coords={dispatch.data.displayCoords || dispatch.data.coords} radius={dispatch.data.mapRadius || 0} priority={dispatch.data.priority} src={$MAP_IMAGE} />
           {/if}
 

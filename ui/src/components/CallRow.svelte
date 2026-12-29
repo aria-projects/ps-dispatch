@@ -208,10 +208,10 @@
            position, so a map centred on where they already are sits above the
            thing they actually wanted to read. A job is somewhere you have to go
            and keeps both. -->
-      {#if $MAP_IMAGE && !$BACKEND && $THUMBS_ENABLED && !dispatch.footer}
+      {#if $MAP_IMAGE && $THUMBS_ENABLED && !dispatch.footer}
         <!-- Click opens the enlarged, zoomable map (handled by the parent so
              there is only ever one overlay). -->
-        <div class="pd-thumb-click" on:click={() => emit('expandMap')}>
+        <div class="pd-thumb-click" title="Enlarge map" on:click={() => emit('expandMap')}>
           <MapThumb coords={dispatch.displayCoords || dispatch.coords} radius={dispatch.mapRadius || 0} priority={dispatch.priority} src={$MAP_IMAGE} height={92} />
           <span class="pd-thumb-zoom"><i class="fas fa-magnifying-glass-plus"></i></span>
         </div>

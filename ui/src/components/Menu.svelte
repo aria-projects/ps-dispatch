@@ -424,7 +424,7 @@
             <span class="pd-form-hint">{$t('ui_max_alerts_hint')}</span>
           </div>
 
-          {#if $MAP_IMAGE && !$BACKEND}
+          {#if $MAP_IMAGE}
             <div class="pd-toggle-row">
               <div class="pd-form-group">
                 <span class="pd-form-label">Map Thumbnails</span>
