@@ -1,5 +1,5 @@
 <script>
-  import { DISPATCH_MENU, DISPATCH_MUTED, DISPATCH_DISABLED, STATS, ALERT_POSITION, MAX_VISIBLE_ALERTS, THUMBS_ENABLED, BLIPS_ENABLED, PRIORITY_ONLY, COMPACT_ALERTS, MAP_IMAGE, FOCUS_CALL, OVERLAY_OPEN, ALERT_TYPES, MUTED_CODES, ALERT_DURATION, REDUCED_MOTION, processedDispatchMenu, PLATE_HITS, MENU_TAB, PLATES_ENABLED, INCIDENTS, MAY_DECLARE, PLAYER, UI_SCALE } from '@store/stores';
+  import { DISPATCH_MENU, DISPATCH_MUTED, DISPATCH_DISABLED, STATS, ALERT_POSITION, MAX_VISIBLE_ALERTS, THUMBS_ENABLED, BLIPS_ENABLED, PRIORITY_ONLY, COMPACT_ALERTS, MAP_IMAGE, FOCUS_CALL, OVERLAY_OPEN, ALERT_TYPES, MUTED_CODES, ALERT_DURATION, REDUCED_MOTION, processedDispatchMenu, PLATE_HITS, MENU_TAB, PLATES_ENABLED, INCIDENTS, MAY_DECLARE, PLAYER, UI_SCALE, BACKEND, MONITORING, t } from '@store/stores';
   import { fly, fade, scale, slide } from 'svelte/transition';
   import { flip } from 'svelte/animate';
   import { DUR, EASE_IN, EASE_OUT } from '@utils/motion';
@@ -13,7 +13,7 @@
   // adjusting, so anything that needs dragging fights you. The ceiling is
   // deliberate too — beyond about 1.3 the panel walks off a 1080p screen, and
   // the way back in is this dialog.
-  const SCALES = [[0.9, 'Small'], [1.0, 'Default'], [1.15, 'Large'], [1.3, 'Huge']];
+  const SCALES = [[0.9, 'ui_scale_small'], [1.0, 'ui_scale_default'], [1.15, 'ui_scale_large'], [1.3, 'ui_scale_huge']];
 
   let activeCallId = null;
   let activePlateId = null;
@@ -95,9 +95,9 @@
   }
 
   const ALERT_POSITIONS = [
-    ['top-left', 'Top Left'], ['top-center', 'Top Center'], ['top-right', 'Top Right'],
-    ['center-left', 'Center Left'], ['center-right', 'Center Right'],
-    ['bottom-left', 'Bottom Left'], ['bottom-center', 'Bottom Center'], ['bottom-right', 'Bottom Right'],
+    ['top-left', 'ui_pos_top_left'], ['top-center', 'ui_pos_top_center'], ['top-right', 'ui_pos_top_right'],
+    ['center-left', 'ui_pos_center_left'], ['center-right', 'ui_pos_center_right'],
+    ['bottom-left', 'ui_pos_bottom_left'], ['bottom-center', 'ui_pos_bottom_center'], ['bottom-right', 'ui_pos_bottom_right'],
   ];
 
   // Persist the modal's choices per player; AlwaysListener re-applies them
@@ -197,7 +197,7 @@
     >
       <div class="pd-head">
         <div class="pd-icon pd-icon--green"><i class="fas fa-user-group"></i></div>
-        <span class="pd-title">Active Calls</span>
+        <span class="pd-title">{$t('ui_active_calls')}</span>
         <span class="pd-badge pd-badge--green">{activeCalls.length}</span>
       </div>
       <div class="pd-scroll flex-1 overflow-y-auto p-[10px] flex flex-col gap-[6px]">
@@ -219,21 +219,26 @@
 
     <div class="pd-head">
       <div class="pd-icon"><i class="fas fa-tower-broadcast"></i></div>
-      <span class="pd-title">Dispatch</span>
+      <span class="pd-title">{$t('ui_title')}</span>
       {#if $DISPATCH_MENU && ($MENU_TAB === 'calls' || !$PLATES_ENABLED)}
-        <span class="pd-badge">{pendingCalls.length} pending</span>
+        <span class="pd-badge">{$t('ui_pending', pendingCalls.length)}</span>
+      {/if}
+      {#if $MONITORING}
+        <span class="pd-badge pd-badge--amber">{$t('ui_monitoring')}</span>
       {/if}
       <div class="flex items-center gap-[4px] ml-auto">
-        <button class="pd-ctl" class:pd-ctl--active={settingsOpen} title="Settings" on:click={() => settingsOpen = true}>
+        <button class="pd-ctl" class:pd-ctl--active={settingsOpen} title={$t('ui_settings')} on:click={() => settingsOpen = true}>
           <i class="fas fa-gear"></i>
         </button>
-        <button class="pd-ctl" class:pd-ctl--active={statsOpen} title="Session stats" on:click={toggleStats}>
-          <i class="fas fa-chart-simple"></i>
-        </button>
-        <button class="pd-ctl" title="Refresh" on:click={() => SendNUI("refreshAlerts")}>
+        {#if !$BACKEND}
+          <button class="pd-ctl" class:pd-ctl--active={statsOpen} title="Session stats" on:click={toggleStats}>
+            <i class="fas fa-chart-simple"></i>
+          </button>
+        {/if}
+        <button class="pd-ctl" title={$t('ui_refresh')} on:click={() => SendNUI("refreshAlerts")}>
           <i class="fas fa-arrows-rotate"></i>
         </button>
-        <button class="pd-ctl" title="Clear blips" on:click={() => SendNUI("clearBlips")}>
+        <button class="pd-ctl" title={$t('ui_clear_blips')} on:click={() => SendNUI("clearBlips")}>
           <i class="fas fa-ban"></i>
         </button>
       </div>
@@ -247,20 +252,20 @@
     <div class="pd-tabs">
       <button class="pd-tab" class:pd-tab--active={$MENU_TAB === 'calls'} on:click={() => MENU_TAB.set('calls')}>
         <i class="fas fa-tower-broadcast"></i>
-        Calls
+        {$t('ui_calls')}
         {#if pendingCalls.length}
           <span class="pd-tab-count">{pendingCalls.length}</span>
         {/if}
       </button>
       <button class="pd-tab" class:pd-tab--active={$MENU_TAB === 'plates'} on:click={() => MENU_TAB.set('plates')}>
         <i class="fas fa-car-side"></i>
-        Plates
+        {$t('ui_plates')}
         {#if $PLATE_HITS.length}
           <span class="pd-tab-count" class:pd-tab-count--alert={alertHits > 0}>{$PLATE_HITS.length}</span>
         {/if}
       </button>
       {#if $MENU_TAB === 'plates' && $PLATE_HITS.length}
-        <button class="pd-tab-action" title="Clear the whole log" on:click={() => SendNUI('clearPlateHits', {})}>
+        <button class="pd-tab-action" title={$t('ui_clear_log')} on:click={() => SendNUI('clearPlateHits', {})}>
           <i class="fas fa-trash-can"></i>
         </button>
       {/if}
@@ -313,7 +318,7 @@
           {/each}
           {#if !pendingCalls.length}
             <p class="pd-more" style="text-align:center; padding-top: 14px;" transition:fade={{ duration: DUR.fast }}>
-              {activeCalls.length ? 'All calls are being handled' : 'No active calls'}
+              {activeCalls.length ? $t('ui_all_handled') : $t('ui_no_active_calls')}
             </p>
           {/if}
         {/if}
@@ -325,7 +330,7 @@
         {/each}
         {#if !$PLATE_HITS.length}
           <p class="pd-more" style="text-align:center; padding-top: 14px;" transition:fade={{ duration: DUR.fast }}>
-            No plate checks run this session
+            {$t('ui_no_plate_checks')}
           </p>
         {/if}
       {/if}
@@ -378,48 +383,48 @@
       <div class="pd-modal" in:scale={{ start: 0.96, duration: DUR.base, easing: EASE_IN }} out:scale={{ start: 0.97, duration: DUR.exit, easing: EASE_OUT }}>
         <div class="pd-modal-head">
           <div class="pd-icon"><i class="fas fa-gear"></i></div>
-          <span class="pd-modal-title">Dispatch Settings</span>
-          <button class="pd-ctl" title="Close" on:click={() => settingsOpen = false}>
+          <span class="pd-modal-title">{$t('ui_dispatch_settings')}</span>
+          <button class="pd-ctl" title={$t('ui_close')} on:click={() => settingsOpen = false}>
             <i class="fas fa-xmark"></i>
           </button>
         </div>
         <div class="pd-modal-body pd-scroll">
 
           <div class="pd-form-group">
-            <span class="pd-form-label">Interface Scale</span>
+            <span class="pd-form-label">{$t('ui_scale')}</span>
             <div class="pd-scale-row">
               {#each SCALES as [value, label]}
                 <button
                   class="pd-scale-btn"
                   class:pd-scale-btn--active={Math.abs($UI_SCALE - value) < 0.001}
                   on:click={() => { UI_SCALE.set(value); saveSettings(); }}
-                >{label}</button>
+                >{$t(label)}</button>
               {/each}
             </div>
-            <span class="text-[10px] opacity-35">Sized for 1080p — 1440p usually wants Large, 4K Huge</span>
+            <span class="text-[10px] opacity-35">{$t('ui_scale_hint')}</span>
           </div>
 
           <div class="pd-form-group">
-            <span class="pd-form-label">Alert Position</span>
+            <span class="pd-form-label">{$t('ui_alert_position')}</span>
             <select class="pd-select" value={$ALERT_POSITION} on:change={(e) => { ALERT_POSITION.set(e.target.value); saveSettings(); }}>
               {#each ALERT_POSITIONS as [value, label]}
-                <option {value}>{label}</option>
+                <option {value}>{$t(label)}</option>
               {/each}
             </select>
-            <span class="pd-form-hint">Where incoming alert cards appear on screen</span>
+            <span class="pd-form-hint">{$t('ui_alert_position_hint')}</span>
           </div>
 
           <div class="pd-form-group">
-            <span class="pd-form-label">Max Visible Alerts</span>
+            <span class="pd-form-label">{$t('ui_max_alerts')}</span>
             <select class="pd-select" value={$MAX_VISIBLE_ALERTS} on:change={(e) => { MAX_VISIBLE_ALERTS.set(Number(e.target.value)); saveSettings(); }}>
               {#each [2, 3, 4, 5, 6] as n}
                 <option value={n}>{n}</option>
               {/each}
             </select>
-            <span class="pd-form-hint">Older alerts collapse into "+N more"</span>
+            <span class="pd-form-hint">{$t('ui_max_alerts_hint')}</span>
           </div>
 
-          {#if $MAP_IMAGE}
+          {#if $MAP_IMAGE && !$BACKEND}
             <div class="pd-toggle-row">
               <div class="pd-form-group">
                 <span class="pd-form-label">Map Thumbnails</span>
@@ -431,43 +436,43 @@
 
           <div class="pd-toggle-row">
             <div class="pd-form-group">
-              <span class="pd-form-label">Compact Alerts</span>
-              <span class="pd-form-hint">Header, location and note only — no vehicle or suspect details</span>
+              <span class="pd-form-label">{$t('ui_compact')}</span>
+              <span class="pd-form-hint">{$t('ui_compact_hint')}</span>
             </div>
             <div class="pd-toggle" class:pd-toggle--on={$COMPACT_ALERTS} on:click={() => { COMPACT_ALERTS.update(v => !v); saveSettings(); }}></div>
           </div>
 
           <div class="pd-toggle-row">
             <div class="pd-form-group">
-              <span class="pd-form-label">Map Blips</span>
-              <span class="pd-form-hint">Place a blip and search radius on the game map</span>
+              <span class="pd-form-label">{$t('ui_blips')}</span>
+              <span class="pd-form-hint">{$t('ui_blips_hint')}</span>
             </div>
             <div class="pd-toggle" class:pd-toggle--on={$BLIPS_ENABLED} on:click={() => { BLIPS_ENABLED.update(v => !v); saveSettings(); }}></div>
           </div>
 
           <div class="pd-toggle-row">
             <div class="pd-form-group">
-              <span class="pd-form-label">Priority Alerts Only</span>
-              <span class="pd-form-hint">Mute routine calls entirely — assignments always come through</span>
+              <span class="pd-form-label">{$t('ui_priority_only')}</span>
+              <span class="pd-form-hint">{$t('ui_priority_only_hint')}</span>
             </div>
             <div class="pd-toggle" class:pd-toggle--on={$PRIORITY_ONLY} on:click={() => { PRIORITY_ONLY.update(v => !v); saveSettings(); }}></div>
           </div>
 
           <div class="pd-form-group">
-            <span class="pd-form-label">Alert Duration</span>
+            <span class="pd-form-label">{$t('ui_duration')}</span>
             <select class="pd-select" value={$ALERT_DURATION} on:change={(e) => { ALERT_DURATION.set(Number(e.target.value)); saveSettings(); }}>
-              <option value={0.5}>Short (0.5×)</option>
-              <option value={1}>Normal (1×)</option>
-              <option value={1.5}>Long (1.5×)</option>
-              <option value={2}>Very long (2×)</option>
+              <option value={0.5}>{$t('ui_duration_short')}</option>
+              <option value={1}>{$t('ui_duration_normal')}</option>
+              <option value={1.5}>{$t('ui_duration_long')}</option>
+              <option value={2}>{$t('ui_duration_very_long')}</option>
             </select>
-            <span class="pd-form-hint">How long alert cards stay on screen</span>
+            <span class="pd-form-hint">{$t('ui_duration_hint')}</span>
           </div>
 
           <div class="pd-toggle-row">
             <div class="pd-form-group">
-              <span class="pd-form-label">Reduced Motion</span>
-              <span class="pd-form-hint">Disable animations — calmer, and lighter on weak PCs</span>
+              <span class="pd-form-label">{$t('ui_reduced_motion')}</span>
+              <span class="pd-form-hint">{$t('ui_reduced_motion_hint')}</span>
             </div>
             <div class="pd-toggle" class:pd-toggle--on={$REDUCED_MOTION} on:click={() => { REDUCED_MOTION.update(v => !v); saveSettings(); }}></div>
           </div>
@@ -476,8 +481,8 @@
             <div class="pd-form-group">
               <button class="pd-btn w-full" on:click={() => typesOpen = !typesOpen}>
                 <i class="fas fa-filter"></i>
-                Alert Types
-                {#if $MUTED_CODES.length}<span class="pd-badge pd-badge--amber">{$MUTED_CODES.length} muted</span>{/if}
+                {$t('ui_alert_types')}
+                {#if $MUTED_CODES.length}<span class="pd-badge pd-badge--amber">{$t('ui_muted_count', $MUTED_CODES.length)}</span>{/if}
                 <i class="fas fa-chevron-{typesOpen ? 'up' : 'down'} ml-auto text-[9px] opacity-50"></i>
               </button>
               {#if typesOpen}
@@ -489,23 +494,23 @@
                     </div>
                   {/each}
                 </div>
-                <span class="pd-form-hint">Muted types produce no popup, sound or blip for you</span>
+                <span class="pd-form-hint">{$t('ui_alert_types_hint')}</span>
               {/if}
             </div>
           {/if}
 
           <div class="pd-toggle-row">
             <div class="pd-form-group">
-              <span class="pd-form-label">Alert Sounds</span>
-              <span class="pd-form-hint">Audio cue when a new alert arrives</span>
+              <span class="pd-form-label">{$t('ui_sounds')}</span>
+              <span class="pd-form-hint">{$t('ui_sounds_hint')}</span>
             </div>
             <div class="pd-toggle" class:pd-toggle--on={!$DISPATCH_MUTED} on:click={toggleMute}></div>
           </div>
 
           <div class="pd-toggle-row">
             <div class="pd-form-group">
-              <span class="pd-form-label">Receive Alerts</span>
-              <span class="pd-form-hint">Master switch — popups, sounds and blips</span>
+              <span class="pd-form-label">{$t('ui_receive')}</span>
+              <span class="pd-form-hint">{$t('ui_receive_hint')}</span>
             </div>
             <div class="pd-toggle" class:pd-toggle--on={!$DISPATCH_DISABLED} on:click={toggleAlerts}></div>
           </div>

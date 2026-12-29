@@ -2,7 +2,7 @@
 	import { ReceiveNUI } from '@utils/ReceiveNUI'
 	import { debugData } from '@utils/debugData'
 	import { SendNUI } from '@utils/SendNUI'
-	import { VISIBILITY, BROWSER_MODE, DISPATCH_MENU, DISPATCH_MENUS, DISPATCH, PLAYER, Locale, RESPOND_KEYBIND, MAX_CALL_LIST, MAX_VISIBLE_ALERTS, ALERT_POSITION, MAP_IMAGE, UNATTENDED_AFTER, PINNED_CODES, STATS, THUMBS_ENABLED, BLIPS_ENABLED, PRIORITY_ONLY, COMPACT_ALERTS, FOCUS_CALL, ALERT_TYPES, MUTED_CODES, ALERT_DURATION, REDUCED_MOTION, PLATE_HITS, MENU_TAB, PLATES_ENABLED, INCIDENTS, MAY_DECLARE, UI_SCALE } from '@store/stores';
+	import { VISIBILITY, BROWSER_MODE, DISPATCH_MENU, DISPATCH_MENUS, DISPATCH, PLAYER, Locale, RESPOND_KEYBIND, MAX_CALL_LIST, MAX_VISIBLE_ALERTS, ALERT_POSITION, MAP_IMAGE, UNATTENDED_AFTER, PINNED_CODES, STATS, THUMBS_ENABLED, BLIPS_ENABLED, PRIORITY_ONLY, COMPACT_ALERTS, FOCUS_CALL, ALERT_TYPES, MUTED_CODES, ALERT_DURATION, REDUCED_MOTION, PLATE_HITS, MENU_TAB, PLATES_ENABLED, INCIDENTS, MAY_DECLARE, UI_SCALE, BACKEND, MONITORING } from '@store/stores';
 
 	debugData([
 		{
@@ -163,7 +163,26 @@
 		}
 	});
 
+	ReceiveNUI('setMode', (data: any) => {
+		BACKEND.set(data?.backend === true)
+		MONITORING.set(data?.monitor === true)
+		// Cards and the list belong to the previous audience.
+		DISPATCH.set([])
+		DISPATCH_MENU.set([])
+	})
+
+	ReceiveNUI('callFull', (id: any) => {
+		DISPATCH.update(dispatches => {
+			if (!dispatches) return dispatches;
+			const d = dispatches.find(x => x.data.id === id);
+			if (d) d.data.full = true;
+			return [...dispatches];
+		});
+	});
+
 	ReceiveNUI('setupUI', (data: any) => {
+		BACKEND.set(data.backend === true)
+		MONITORING.set(data.monitor === true)
 		PLAYER.set(data.player)
 		Locale.set(data.locales)
 		RESPOND_KEYBIND.set(data.keybind)

@@ -51,6 +51,11 @@ export const DISPATCH_DISABLED = writable<boolean>(false);
 
 export const DISPATCH = writable<any[]>(null);
 
+// True when another resource holds the tickets; its missing features are hidden.
+export const BACKEND = writable<boolean>(false);
+// View-only admin mode: alerts and list are shown, nothing can be taken.
+export const MONITORING = writable<boolean>(false);
+
 export const IS_RIGHT_MARGIN = writable(true);
 
 
@@ -98,6 +103,15 @@ interface LOCALE_DATA {
 }
 
 export const Locale = writable<LOCALE_DATA>(null);
+
+// $t('key', ...args) fills each %s in the locale string in order.
+export const t = derived(Locale, ($locale: any) =>
+  (key: string, ...args: any[]): string =>
+    args.reduce(
+      (text: string, arg: any) => text.replace('%s', () => String(arg)),
+      $locale?.[key] ?? key,
+    ) as string,
+);
 
 export const processedDispatchMenu = derived(
   [DISPATCH_MENU, MAX_CALL_LIST, PLAYER, PINNED_CODES],

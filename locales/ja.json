@@ -108,6 +108,7 @@
   "monitor_on": "通報をモニター中 (閲覧のみ)",
   "monitor_off": "モニターを終了しました",
 
+  "ui_title": "通信指令",
   "ui_respond": "対応する",
   "ui_full": "定員",
   "ui_monitoring": "モニター中 (閲覧のみ)",

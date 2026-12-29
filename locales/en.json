@@ -108,6 +108,7 @@
   "monitor_on": "Monitoring dispatch (view only)",
   "monitor_off": "Monitoring stopped",
 
+  "ui_title": "Dispatch",
   "ui_respond": "Respond",
   "ui_full": "Full",
   "ui_monitoring": "Monitoring (view only)",

@@ -993,3 +993,42 @@ html, body {
     border-color: rgba(56, 189, 248, 0.3);
     color: rgba(125, 211, 252, 0.95);
 }
+
+/* ── Classic alert card ─────────────────────────────────────────────────────
+   Colours mean something (number, urgency), so they do not follow any theme. */
+.pd-card--urgent {
+    background: rgba(74, 24, 28, 0.97);
+    border-color: rgba(239, 68, 68, 0.5);
+}
+.pd-card-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; min-width: 0; }
+.pd-card-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.92); overflow-wrap: anywhere; }
+.pd-card-icon { font-size: 13px; color: rgba(255, 255, 255, 0.45); flex-shrink: 0; }
+.pd-card-body { padding: 0 10px 9px; }
+.pd-pill {
+    flex-shrink: 0;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+}
+.pd-pill--number { background: #2f9e63; }
+.pd-pill--urgent { background: #d64545; }
+.pd-pill--normal { background: #2792c3; }
+.pd-pill--full { background: rgba(255, 255, 255, 0.18); }
+.pd-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; font-size: 11px; color: rgba(255, 255, 255, 0.72); }
+.pd-line > i { width: 12px; text-align: center; font-size: 10px; opacity: 0.6; }
+.pd-line--units { color: #4ade80; }
+.pd-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 7px; font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, 0.88); }
+.pd-monitor {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.9);
+    color: #1c1400;
+    font-size: 11px;
+    font-weight: 700;
+}

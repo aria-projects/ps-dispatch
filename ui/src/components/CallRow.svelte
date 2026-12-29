@@ -7,7 +7,7 @@
   import Plate from './Plate.svelte';
   import { slide } from 'svelte/transition';
   import { DUR, EASE_OUT } from '@utils/motion';
-  import { PLAYER, Locale, MAP_IMAGE, UNATTENDED_AFTER, PINNED_CODES, THUMBS_ENABLED, REDUCED_MOTION } from '@store/stores';
+  import { PLAYER, Locale, MAP_IMAGE, UNATTENDED_AFTER, PINNED_CODES, THUMBS_ENABLED, REDUCED_MOTION, BACKEND, MONITORING, t } from '@store/stores';
   import { timeAgo } from '@utils/timeAgo';
   import { SendNUI } from '@utils/SendNUI';
   import MapThumb from './MapThumb.svelte';
@@ -45,11 +45,10 @@
     shotgun: 'fa-gun', sniper: 'fa-crosshairs', heavy: 'fa-burst',
     taser: 'fa-bolt',
   };
-  const WEAPON_LABEL = {
-    pistol: 'Handgun', smg: 'Submachine gun', rifle: 'Rifle',
-    shotgun: 'Shotgun', sniper: 'Long rifle', heavy: 'Heavy weapon',
-    taser: 'Taser',
-  };
+  // With a backend only a primary responder may finish the call for everyone.
+  $: isPrimary = (dispatch.units || []).some(
+    u => u.citizenid === $PLAYER?.citizenid && u.role === 'primary');
+  $: canClear = $BACKEND ? isPrimary && !$MONITORING : true;
 
   let confirmDeclare = false;
   $: if (!expanded) confirmDeclare = false;
@@ -144,7 +143,7 @@
     const out = [];
     if (d.color) out.push(d.color);
     if (d.class) out.push(d.class);
-    if (d.doors) out.push(`${d.doors} doors`);
+    if (d.doors) out.push($t('ui_doors', d.doors));
     return out;
   }
 </script>
@@ -161,21 +160,21 @@
            what actually happened. -->
       <div class="flex items-center gap-[6px] min-w-0">
         <span class="pd-badge {isUrgent ? 'pd-badge--red' : 'pd-badge--cyan'} flex-shrink-0">{dispatch.code}</span>
-        {#if isCritical}<span class="pd-badge pd-badge--critical flex-shrink-0">Critical</span>{/if}
+        {#if isCritical}<span class="pd-badge pd-badge--critical flex-shrink-0">{$t('ui_critical')}</span>{/if}
         <span class="pd-row-msg flex-1 min-w-0">{dispatch.message}</span>
       </div>
       <div class="flex items-center gap-[8px] min-w-0">
         <span class="pd-kv-label flex-shrink-0">#{dispatch.id}</span>
         {#if dispatch.street}<span class="text-[10px] opacity-40 truncate">{dispatch.street}</span>{/if}
-        <span class="pd-time flex-shrink-0">{timeAgo(dispatch.time)}</span>
+        <span class="pd-time flex-shrink-0">{timeAgo(dispatch.time, $t)}</span>
         {#if $PINNED_CODES.includes(dispatch.codeName)}
-          <span class="pd-badge pd-badge--red flex-shrink-0" title="Pinned critical call"><i class="fas fa-thumbtack"></i></span>
+          <span class="pd-badge pd-badge--red flex-shrink-0" title={$t('ui_pinned')}><i class="fas fa-thumbtack"></i></span>
         {/if}
         {#if (dispatch.count || 1) > 1}
           <span class="pd-badge pd-badge--red flex-shrink-0">×{dispatch.count}</span>
         {/if}
         {#if dispatch.hotspot}
-          <span class="pd-badge pd-badge--purple flex-shrink-0" title="Repeated incidents on this street"><i class="fas fa-fire mr-[3px]"></i>×{dispatch.hotspot}</span>
+          <span class="pd-badge pd-badge--purple flex-shrink-0" title={$t('ui_on_this_street', dispatch.hotspot)}><i class="fas fa-fire mr-[3px]"></i>×{dispatch.hotspot}</span>
         {/if}
       </div>
       {#if showUnitsInline && dispatch.units?.length}
@@ -191,7 +190,7 @@
     </div>
     <div class="flex items-center gap-[6px] flex-shrink-0">
       {#if unattendedFor(dispatch)}
-        <span class="pd-badge pd-badge--amber" title="No units attached"><i class="fas fa-clock mr-[3px]"></i>{unattendedFor(dispatch)}m</span>
+        <span class="pd-badge pd-badge--amber" title={$t('ui_no_units')}><i class="fas fa-clock mr-[3px]"></i>{$t('ui_minutes_short', unattendedFor(dispatch))}</span>
       {/if}
       {#if unitCount > 0}
         <span class="pd-badge pd-badge--green"><i class="fas fa-user-group mr-[3px]"></i>{unitCount}</span>
@@ -209,10 +208,10 @@
            position, so a map centred on where they already are sits above the
            thing they actually wanted to read. A job is somewhere you have to go
            and keeps both. -->
-      {#if $MAP_IMAGE && $THUMBS_ENABLED && !dispatch.footer}
+      {#if $MAP_IMAGE && !$BACKEND && $THUMBS_ENABLED && !dispatch.footer}
         <!-- Click opens the enlarged, zoomable map (handled by the parent so
              there is only ever one overlay). -->
-        <div class="pd-thumb-click" title="Enlarge map" on:click={() => emit('expandMap')}>
+        <div class="pd-thumb-click" on:click={() => emit('expandMap')}>
           <MapThumb coords={dispatch.displayCoords || dispatch.coords} radius={dispatch.mapRadius || 0} priority={dispatch.priority} src={$MAP_IMAGE} height={92} />
           <span class="pd-thumb-zoom"><i class="fas fa-magnifying-glass-plus"></i></span>
         </div>
@@ -221,7 +220,7 @@
         <div class="pd-strip">
           <div class="pd-strip-row">
             <i class="fas fa-location-dot text-[10px] opacity-50"></i>
-            <span class="pd-strip-title">{dispatch.street || 'Unknown location'}</span>
+            <span class="pd-strip-title">{dispatch.street || $t('ui_unknown_location')}</span>
             {#if dispatch.heading}
               <span class="pd-badge pd-badge--blue"><i class="fas fa-compass mr-[3px]"></i>{dispatch.heading}</span>
             {/if}
@@ -233,7 +232,7 @@
         <div class="pd-strip">
           <div class="pd-strip-row">
             <i class="fas fa-car text-[10px] opacity-50"></i>
-            <span class="pd-strip-title pd-strip-title--tight">{dispatch.vehicle || 'Unknown vehicle'}</span>
+            <span class="pd-strip-title pd-strip-title--tight">{dispatch.vehicle || $t('ui_unknown_vehicle')}</span>
             {#if dispatch.plate}
               <Plate plate={dispatch.plate} index={dispatch.plateIndex} />
               <!-- Only reachable once the call is expanded, so it never
@@ -243,7 +242,7 @@
                 class:pd-copy--done={copiedPlate}
                 role="button"
                 tabindex="-1"
-                title={copiedPlate ? 'Copied' : 'Copy plate'}
+                title={copiedPlate ? $t('ui_copied') : $t('ui_copy_plate')}
                 on:click|stopPropagation={copyPlate}
                 on:keydown|stopPropagation
               >
@@ -269,16 +268,16 @@
           <div class="pd-strip-row">
             <i class="fas {WEAPON_ICON[dispatch.weaponClass] || 'fa-gun'} text-[10px]"></i>
             <span class="pd-strip-title pd-strip-title--tight">
-              {WEAPON_LABEL[dispatch.weaponClass] || dispatch.weapon || 'Shots fired'}
+              {WEAPON_ICON[dispatch.weaponClass] ? $t(`ui_weapon_${dispatch.weaponClass}`) : dispatch.weapon || $t('ui_shots_fired')}
             </span>
-            {#if dispatch.weapon && WEAPON_LABEL[dispatch.weaponClass]}
+            {#if dispatch.weapon && WEAPON_ICON[dispatch.weaponClass]}
               <span class="pd-weap-model">{dispatch.weapon}</span>
             {/if}
             {#if dispatch.automaticGunFire}
-              <span class="pd-badge pd-badge--red">Automatic</span>
+              <span class="pd-badge pd-badge--red">{$t('ui_automatic')}</span>
             {/if}
             {#if (dispatch.count || 1) > 1}
-              <span class="pd-badge">×{dispatch.count} reports</span>
+              <span class="pd-badge">{$t('ui_reports', dispatch.count)}</span>
             {/if}
           </div>
         </div>
@@ -303,7 +302,7 @@
 
       {#if dispatch.dispatchNote && !noteOpen}
         <div class="pd-note pd-note--dispatch">
-          <span class="pd-note-tag">Dispatch</span>{dispatch.dispatchNote}
+          {dispatch.dispatchNote}
         </div>
       {/if}
 
@@ -323,7 +322,7 @@
 
       {#if dispatch.units.length > 0}
         <div class="mt-[7px]">
-          <span class="pd-kv-label">Attached Units</span>
+          <span class="pd-kv-label">{$t('ui_attached_units')}</span>
           <div class="mt-[3px]">
             {#each dispatch.units.slice(0, showAllUnits ? dispatch.units.length : UNIT_LIMIT) as unit}
               <div class="pd-unit">
@@ -337,7 +336,7 @@
                    clear, attach and possibly declare. A quiet text line reads
                    as "there is more" without adding to that stack. -->
               <button class="pd-more-units" on:click|stopPropagation={() => showAllUnits = !showAllUnits}>
-                {showAllUnits ? 'Show fewer' : `+${dispatch.units.length - UNIT_LIMIT} ${$Locale.additionals}`}
+                {showAllUnits ? $t('ui_show_fewer') :`+${dispatch.units.length - UNIT_LIMIT} ${$Locale.additionals}`}
               </button>
             {/if}
           </div>
@@ -345,16 +344,24 @@
       {/if}
 
       <div class="flex gap-[5px] mt-[8px]">
-        <button class="pd-btn flex-1" on:click={noteOpen ? () => noteOpen = false : openNote}>
-          <i class="fas fa-pen"></i> {dispatch.dispatchNote ? 'Edit note' : 'Add note'}
-        </button>
-        <button class="pd-btn {confirmClear ? 'pd-btn--red' : ''} flex-1" on:click={clearCall}>
-          <i class="fas fa-{confirmClear ? 'triangle-exclamation' : 'circle-check'}"></i>
-          {confirmClear ? 'Confirm clear' : 'Clear call'}
-        </button>
+        {#if !$BACKEND}
+          <button class="pd-btn flex-1" on:click={noteOpen ? () => noteOpen = false : openNote}>
+            <i class="fas fa-pen"></i> {dispatch.dispatchNote ? 'Edit note' : 'Add note'}
+          </button>
+        {/if}
+        {#if canClear}
+          <button class="pd-btn {confirmClear ? 'pd-btn--red' : ''} flex-1" on:click={clearCall}>
+            <i class="fas fa-{confirmClear ? 'triangle-exclamation' : 'circle-check'}"></i>
+            {#if $BACKEND}
+              {confirmClear ? $t('ui_confirm_complete') : $t('ui_complete')}
+            {:else}
+              {confirmClear ? $t('ui_confirm_clear') : $t('ui_clear_call')}
+            {/if}
+          </button>
+        {/if}
       </div>
 
-      {#if mayDeclare}
+      {#if mayDeclare && !$BACKEND}
         <button class="pd-btn {isIncident ? 'pd-btn--red' : confirmDeclare ? 'pd-btn--red' : ''} w-full mt-[5px]" on:click|stopPropagation={toggleIncident}>
           {#if isIncident}
             <i class="fas fa-xmark"></i> Stand down major incident
@@ -366,6 +373,7 @@
         </button>
       {/if}
 
+      {#if !$MONITORING}
       <button class="pd-btn {CheckIfAttached(dispatch.units, $PLAYER.citizenid) ? 'pd-btn--red' : 'pd-btn--green'} w-full mt-[5px]"
         on:click={() => {
           if (CheckIfAttached(dispatch.units, $PLAYER.citizenid)) {
@@ -382,6 +390,7 @@
           <i class="fas fa-user-plus"></i> {$Locale.dispatch_attach}
         {/if}
       </button>
+      {/if}
     </div>
   {/if}
 </div>
