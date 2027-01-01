@@ -222,6 +222,7 @@ local function currentAlertCallId()
 end
 
 local function openMenu()
+    if DispatchBlockedWhileDown() then return end
     if not monitoring and not isJobValid(PlayerData.job.type) then return end
 
     local calls = lib.callback.await('ps-dispatch:callback:getCalls', false)
@@ -619,6 +620,7 @@ RegisterNetEvent('ps-dispatch:client:reset', function()
 end)
 
 RegisterNetEvent('ps-dispatch:client:openMenu', function(data)
+    if DispatchBlockedWhileDown() then return end
     if not monitoring then
         if not isJobValid(PlayerData.job.type) then return end
         if not IsOnDuty() then return end
