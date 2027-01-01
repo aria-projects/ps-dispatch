@@ -23,6 +23,7 @@ local function load(backend)
   PlayerId = function() return 7 end
   GetPlayerFromStateBagName = function(bag) return tonumber(bag:match("%d+")) end
   AddStateBagChangeHandler = function(_, _, fn) world.changed = fn end
+  RegisterNetEvent = function(name, fn) world[name] = fn end
   SendNUIMessage = function(m) world.nui[#world.nui + 1] = m end
   SetNuiFocus = function(a, b) world.focus[#world.focus + 1] = { a, b } end
   dofile("client/down.lua")
@@ -55,6 +56,20 @@ test("going down closes an open menu, and only your own going down does", functi
   eq(w.nui[1].action, "setVisible")
   eq(w.nui[1].data, false)
   eq(w.focus[1][1], false)
+end)
+
+test("an admin who is monitoring can still look while downed", function()
+  local w = load("aria_dispatch")
+  LocalPlayer.state["qbx_medical:deathState"] = 3
+  w["ps-dispatch:client:monitor"](true)
+  eq(DispatchBlockedWhileDown(), false)
+  w.changed("player:7", "qbx_medical:deathState", 3)
+  eq(#w.nui, 0, "stays open")
+  w["ps-dispatch:client:monitor"](false)
+  eq(DispatchBlockedWhileDown(), true)
+  w["ps-dispatch:client:monitor"](true)
+  w["ps-dispatch:client:reset"]()
+  eq(DispatchBlockedWhileDown(), true, "the backend restarted")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
