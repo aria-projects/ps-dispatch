@@ -26,6 +26,13 @@ local function load(backend)
   RegisterNetEvent = function(name, fn) world[name] = fn end
   SendNUIMessage = function(m) world.nui[#world.nui + 1] = m end
   SetNuiFocus = function(a, b) world.focus[#world.focus + 1] = { a, b } end
+  AddEventHandler = function(name, fn) world[name] = fn end
+  Config = { DefaultAlerts = { PlayerDowned = true, Shooting = true } }
+  world.alerts = {}
+  exports = { ["ps-dispatch"] = {
+    OfficerDown = function() world.alerts[#world.alerts + 1] = "officer" end,
+    EmsDown = function() world.alerts[#world.alerts + 1] = "ems" end,
+  } }
   dofile("client/down.lua")
   return world
 end
@@ -70,6 +77,36 @@ test("an admin who is monitoring can still look while downed", function()
   w["ps-dispatch:client:monitor"](true)
   w["ps-dispatch:client:reset"]()
   eq(DispatchBlockedWhileDown(), true, "the backend restarted")
+end)
+
+-- The game event upstream relies on stops reaching us after the first down (seen on Enhanced)
+test("going into last stand raises the alert for your job, every time", function()
+  local w = load("aria_dispatch")
+  for job, expected in pairs({ leo = "officer", ems = "ems" }) do
+    PlayerData = { job = { type = job } }
+    w.alerts = {}
+    w["qbx_medical:client:onPlayerLaststand"]()
+    w["qbx_medical:client:onPlayerLaststand"]()
+    eq(#w.alerts, 2, job)
+    eq(w.alerts[1], expected)
+  end
+  eq(Config.DefaultAlerts.PlayerDowned, false, "upstream does not raise it a second time")
+  eq(Config.DefaultAlerts.Shooting, true)
+end)
+
+test("a civilian, or no character yet, raises nothing", function()
+  local w = load("aria_dispatch")
+  PlayerData = { job = { type = "none" } }
+  w["qbx_medical:client:onPlayerLaststand"]()
+  PlayerData = {}
+  w["qbx_medical:client:onPlayerLaststand"]()
+  eq(#w.alerts, 0)
+end)
+
+test("without a backend upstream keeps raising its own alert", function()
+  local w = load("")
+  eq(w["qbx_medical:client:onPlayerLaststand"], nil)
+  eq(Config.DefaultAlerts.PlayerDowned, true)
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
